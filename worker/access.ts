@@ -5,10 +5,11 @@ export type WorkerEnv = {
   Variables: { session: Session };
 };
 
-const capabilities: Record<Role, readonly ("inventory" | "labels")[]> = {
+type Capability = "inventory" | "labels" | "archive" | "postStock";
+const capabilities: Record<Role, readonly Capability[]> = {
   faculty: ["inventory"],
   lab_in_charge: ["inventory"],
-  storekeeper: ["inventory", "labels"],
+  storekeeper: ["inventory", "labels", "archive", "postStock"],
   administrator: [],
   principal: [],
   purchase_officer: [],
@@ -19,6 +20,10 @@ const capabilities: Record<Role, readonly ("inventory" | "labels")[]> = {
   committee_member: [],
   finance_delegate: [],
 };
+
+export function can(role: Role, capability: Capability) {
+  return capabilities[role]?.includes(capability) ?? false;
+}
 
 export type Actor = Omit<Session, "labs">;
 
@@ -39,15 +44,15 @@ export async function loadSession(
   `,
     )
     .bind(actor.college.id, actor.user.id)
-    .all<Omit<Lab, "canPreviewLabels">>();
+    .all<Omit<Lab, "canPreviewLabels" | "canPostStock">>();
 
   const labs = new Map<string, Lab>();
   for (const row of results) {
-    const allowed = capabilities[row.role];
-    if (!allowed?.includes("inventory")) continue;
-    const canPreviewLabels = allowed.includes("labels");
-    if (canPreviewLabels || !labs.has(row.id))
-      labs.set(row.id, { ...row, canPreviewLabels });
+    if (!can(row.role, "inventory")) continue;
+    const canPreviewLabels = can(row.role, "labels");
+    const canPostStock = can(row.role, "postStock");
+    if (canPostStock || !labs.has(row.id))
+      labs.set(row.id, { ...row, canPreviewLabels, canPostStock });
   }
   return { ...actor, labs: [...labs.values()] };
 }
