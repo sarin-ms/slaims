@@ -38,8 +38,11 @@ private/
 backups/
 
 design/
-docs/
-migrations/
+docs/*
+!docs/progress/
+docs/progress/*
+!docs/progress/week-03.md
+!docs/progress/week-04.md
 output/
 # Editor directories and files
 .vscode/*
@@ -52,5 +55,6 @@ output/
 *.sln
 *.sw?
 PROJECT_PLAN.md
-seed.sql
-tests/
+tests/*
+!tests/smoke.mjs
+!tests/stock.mjs
