@@ -36,7 +36,7 @@ async function tokenHash(token: string) {
   ).join("");
 }
 
-async function currentTokenHash(c: RequestContext) {
+export async function currentTokenHash(c: RequestContext) {
   const token = getCookie(c, cookie);
   return token ? tokenHash(token) : null;
 }
