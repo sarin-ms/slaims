@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { LoaderCircle, LockKeyhole, RefreshCw, X } from "lucide-react";
 import { ApiError } from "./api";
 
@@ -48,6 +48,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -56,15 +57,18 @@ export function Modal({
   return (
     <dialog
       ref={dialog}
-      aria-labelledby="dialog-title"
-      onCancel={close}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) close();
       }}
     >
       <div className="modal-body">
         <header>
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button className="icon" onClick={close} aria-label="Close">
             <X />
           </button>

@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  BookOpen,
   Box,
   Building2,
   Check,
@@ -24,10 +30,14 @@ import {
 } from "./api";
 import { Brand, Modal, Problem, Status } from "./ui";
 import { Inventory, Overview } from "./Inventory";
+import { AssetRecord } from "./AssetRecord";
+import { Lookup } from "./Lookup";
+import { Stock } from "./Stock";
 
 const pages = [
   { page: "Overview", to: "/overview", Icon: House },
   { page: "Inventory", to: "/inventory", Icon: Box },
+  { page: "Stock", to: "/stock", Icon: BookOpen },
   { page: "Laboratories", to: "/labs", Icon: Building2 },
   { page: "Profile", to: "/profile", Icon: CircleUserRound },
 ] as const;
@@ -45,9 +55,18 @@ function initials(name: string) {
     .join("");
 }
 
-export function Workspace({ page }: { page: Page }) {
+export function Workspace({
+  page,
+  asset,
+  lookup,
+}: {
+  page: Page;
+  asset?: { labId: string; assetId: string };
+  lookup?: boolean;
+}) {
   const navigate = useNavigate();
-  const { lab } = useSearch({ strict: false });
+  const locator = useLocation({ select: (location) => location.hash });
+  const { lab, stock } = useSearch({ strict: false });
   const [picker, setPicker] = useState<"labs" | "role" | null>(null);
   const session = useQuery({
     queryKey: ["session"],
@@ -119,7 +138,12 @@ export function Workspace({ page }: { page: Page }) {
   const switchLab = (id?: string) => {
     setPicker(null);
     void navigate({
-      to: page === "Overview" ? "/overview" : "/inventory",
+      to:
+        page === "Stock"
+          ? "/stock"
+          : page === "Overview"
+            ? "/overview"
+            : "/inventory",
       search: { lab: id },
     });
   };
@@ -157,7 +181,16 @@ export function Workspace({ page }: { page: Page }) {
               aria-current={page === name ? "page" : undefined}
             >
               <Icon />
-              <span>{name}</span>
+              <span>
+                {name === "Laboratories" ? (
+                  <>
+                    <span className="nav-wide">Laboratories</span>
+                    <span className="nav-short">Labs</span>
+                  </>
+                ) : (
+                  name
+                )}
+              </span>
             </Link>
           ))}
         </nav>
@@ -217,9 +250,9 @@ export function Workspace({ page }: { page: Page }) {
                 {all.map((l) => (
                   <p key={l.id}>
                     {l.name} ·{" "}
-                    {l.canPreviewLabels
-                      ? "View inventory and preview labels"
-                      : "View inventory"}
+                    {l.canPostStock
+                      ? "View inventory, post stock and preview labels"
+                      : "View inventory and stock register"}
                   </p>
                 ))}
                 {localDemo && (
@@ -244,12 +277,45 @@ export function Workspace({ page }: { page: Page }) {
                 View my inventory
               </button>
             </div>
-          ) : (
-            <Records
+          ) : asset ? (
+            <section className="panel">
+              <h1>Asset record</h1>
+              <AssetRecord
+                key={asset.labId + ":" + asset.assetId}
+                source={{
+                  kind: "id",
+                  labId: asset.labId,
+                  value: asset.assetId,
+                }}
+                session={user}
+              />
+            </section>
+          ) : lookup ? (
+            <section className="panel">
+              <h1>Find by tag or QR</h1>
+              <Lookup
+                key={user.user.id + ":" + lab + ":" + locator}
+                session={user}
+                labId={lab}
+                locator={locator}
+              />
+            </section>
+          ) : page === "Overview" ? (
+            <OverviewRecords session={user} labs={selected} />
+          ) : page === "Stock" ? (
+            <Stock
               key={user.user.id + ":" + lab}
               session={user}
               labs={selected}
-              page={page}
+              stockId={stock}
+              labId={lab}
+            />
+          ) : (
+            <Inventory
+              key={user.user.id + ":" + lab}
+              session={user}
+              labs={selected}
+              labId={lab}
             />
           )}
         </main>
@@ -367,20 +433,10 @@ function Laboratories({
   );
 }
 
-function Records({
-  session,
-  labs,
-  page,
-}: {
-  session: Session;
-  labs: Lab[];
-  page: Page;
-}) {
+function OverviewRecords({ session, labs }: { session: Session; labs: Lab[] }) {
   const records = useInventory(session, labs);
   if (records.error)
     return <Problem error={records.error} retry={records.retry} />;
   if (records.pending) return <Status>Loading equipment…</Status>;
-  if (page === "Overview")
-    return <Overview assets={records.assets} labs={labs} />;
-  return <Inventory assets={records.assets} session={session} labs={labs} />;
+  return <Overview assets={records.assets} labs={labs} />;
 }
